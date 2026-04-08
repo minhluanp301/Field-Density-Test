@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biên bản thí nghiệm độ chặt K</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#eef2f7;margin:0}
+.wrap{max-width:1100px;margin:auto;padding:10px}
+.card{background:#fff;padding:12px;border-radius:10px;margin-bottom:10px}
+
+input{
+  width:100%;
+  padding:4px 6px;
+  font-size:13px;
+  box-sizing:border-box;
+  height:28px;
+
+  line-height:20px;        /* 👈 quan trọng */
+  display:block;           /* 👈 fix lệch */
+  vertical-align:middle;
+
+  border:1px solid #ccc;
+}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+#bangKQ{min-width:700px}
+th,td{
+  border:1px solid #ccc;
+  padding:6px;
+  text-align:center;
+  vertical-align:middle;  /* 👈 fix lệch chữ */
+}
+th{background:#f1f1f1}
+td{vertical-align:middle}
+button{padding:10px;font-size:14px;border:none;border-radius:8px;color:#fff;margin-top:8px}
+.btn-main{background:#007bff}
+.btn-danger{background:#dc3545}
+.btn-gray{background:#6c757d}
+.title{text-align:center;font-weight:bold;font-size:18px;margin-bottom:10px}
+.flex{display:flex;gap:8px;flex-wrap:wrap}
+.flex button{flex:1}
+.ok{background:#d4edda}
+.fail{background:#f8d7da}
+.preview-wrap{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.anh-row{display:flex;align-items:center;gap:8px}
+.anh-row img{width:120px;height:90px;object-fit:cover;border:1px solid #ddd;border-radius:6px;background:#fff;padding:2px}
+</style>
+</head>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<body>
+<div class="wrap">
+
+<div class="card" id="thongtin">
+<div class="title">NHẬT KÝ ĐO K</div>
+<table>
+<tr><td>Tên công trình</td><td><input id="congtrinh"></td></tr>
+<tr><td>Đơn vị thi công</td><td><input id="donvi"></td></tr>
+<tr><td>TVGS</td><td><input id="tvgs"></td></tr>
+<tr><td>Ngày đo</td><td><input id="ngay" readonly></td></tr>
+<tr><td>Tên đường</td><td><input id="ten"></td></tr>
+<tr><td>Vị trí</td><td><input id="vitri"></td></tr>
+<tr><td>γ max (g/cm³)</td><td><input id="gammaMax" type="number"></td></tr>
+<tr><td>K yêu cầu (%)</td><td><input id="kYC" type="number"></td></tr>
+<tr><td>γ cát chuẩn (g/cm³)</td><td><input id="gammaCatChuan" type="number" step="0.001"></td></tr>
+<tr><td>KL phễu chuẩn (g)</td><td><input id="klPheuChuan" type="number"></td></tr>
+</table>
+<div class="flex">
+<button class="btn-main" onclick="layThongTinCongTrinh()">Lấy thông tin công trình</button>
+<button class="btn-gray" onclick="xuatThongTinCongTrinhTxt()">Xuất thông tin .txt</button>
+</div>
+</div>
+
+<div class="card" id="bangtinh">
+<h3>Bảng tính</h3>
+<div class="flex">
+<button class="btn-main" onclick="doiPhuongPhap()">Đổi phương pháp (Dao vòng / Rót cát)</button>
+</div>
+<div id="ppHienTai" style="font-weight:bold;margin:6px 0">Phương pháp: Dao vòng</div>
+<table id="bangTinhChiTiet"></table>
+
+<div class="flex">
+<button class="btn-main" onclick="tinh()">Tính</button>
+<button class="btn-main" onclick="luuKetQua()">Lưu kết quả</button>
+<button class="btn-gray" onclick="doMoi()">New Measurement</button>
+</div>
+<div class="flex">
+<button class="btn-main" onclick="chonAnh()">Chụp hình</button>
+<button class="btn-main" onclick="chonThuVien()">Lấy từ thư viện</button>
+<button class="btn-gray" onclick="xoaAnhTam()">Xóa hình</button>
+</div>
+<input id="anhInput" type="file" accept="image/*" capture="environment" multiple onchange="taiAnhLen(event,'camera')" style="display:none">
+<input id="thuVienInput" type="file" accept="image/*" multiple onchange="taiAnhLen(event,'gallery')" style="display:none">
+<div id="anhPreviewWrap" class="preview-wrap"></div>
+<button class="btn-main" onclick="xuatAnh()">Export Picture</button>
+</div>
+
+<div class="card">
+<h3>Bảng lưu kết quả</h3>
+
+<!-- THÊM 3 DÒNG -->
+<table style="margin-bottom:8px">
+<tr><td style="text-align:left">Tên công trình:</td><td id="ct_kq"></td></tr>
+<tr><td style="text-align:left">Đơn vị thi công:</td><td id="dv_kq"></td></tr>
+<tr><td style="text-align:left">TVGS:</td><td id="tvgs_kq"></td></tr>
+</table>
+
+<div class="table-wrap">
+<table id="bangKQ">
+<thead>
+<tr>
+<th>STT</th>
+<th>Phương pháp</th>
+<th>Thời gian</th>
+<th>Tên đường</th>
+<th>Vị trí</th>
+<th>γmax</th>
+<th>KL trước rót</th>
+<th>KL sau rót</th>
+<th>KL cát phễu chuẩn</th>
+<th>Thể tích hố đào</th>
+<th>KL đất hố đào</th>
+<th>KL ẩm + dao</th>
+<th>KL vật liệu ẩm</th>
+<th>KL vật liệu khô</th>
+<th>Độ ẩm</th>
+<th>Độ chặt K</th>
+<th>Đánh giá</th>
+<th>Hình ảnh kèm theo</th>
+</tr>
+</thead>
+<tbody id="ds"></tbody>
+</table>
+</div>
+
+<button class="btn-main" onclick="xuatExcelKemHinh()">Export Excel</button>
+
+</div>
+
+</div>
+
+<script>
+let danhSachAnhTam = [];
+let phuongPhapHienTai = 'dao';
+const IMAGE_DB_NAME = 'DoK_Image_DB';
+const IMAGE_STORE = 'images';
+
+function bangTinhEl(){ return document.getElementById('bangTinhChiTiet'); }
+
+function renderBangTinh(){
+  document.getElementById('ppHienTai').innerText = `Phương pháp: ${phuongPhapHienTai==='dao'?'Dao vòng':'Rót cát'}`;
+  if(phuongPhapHienTai==='dao'){
+    bangTinhEl().innerHTML = `
+      <tr><th>STT</th><th>Tên chỉ tiêu</th><th>Đơn vị</th><th>Tính toán</th></tr>
+      <tr><td>1</td><td>KL vật liệu ẩm + dao</td><td>g</td><td><input id="m1" type="number"></td></tr>
+      <tr><td>2</td><td>KL dao</td><td>g</td><td><input id="m2" type="number"></td></tr>
+      <tr><td>3</td><td>Thể tích dao</td><td>cm³</td><td><input id="m3" type="number"></td></tr>
+      <tr><td>4</td><td>Khối lượng thể tích ướt</td><td>g/cm³</td><td id="m4"></td></tr>
+      <tr><td>5</td><td>KL vật liệu ẩm</td><td>g</td><td><input id="m5" type="number"></td></tr>
+      <tr><td>6</td><td>KL vật liệu khô</td><td>g</td><td><input id="m6" type="number"></td></tr>
+      <tr><td>7</td><td>Khối lượng nước</td><td>g</td><td id="m7"></td></tr>
+      <tr><td>8</td><td>Độ ẩm</td><td>%</td><td id="m8"></td></tr>
+      <tr><td>9</td><td>Khối lượng thể tích khô</td><td>g/cm³</td><td id="m9"></td></tr>
+      <tr><td>10</td><td>Độ chặt K</td><td>%</td><td id="kq"></td></tr>
+      <tr><td>11</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
+    `;
+  }else{
+    bangTinhEl().innerHTML = `
+      <tr><th>STT</th><th>Tên chỉ tiêu</th><th>Đơn vị</th><th>Tính toán</th></tr>
+      <tr><td>1</td><td>KL trước rót</td><td>g</td><td><input id="m1" type="number"></td></tr>
+      <tr><td>2</td><td>KL sau rót</td><td>g</td><td><input id="m2" type="number"></td></tr>
+      <tr><td>3</td><td>KL phễu chuẩn</td><td>g</td><td id="m3"></td></tr>
+      <tr><td>4</td><td>Thể tích hố đào = (1-2-3)/γ cát chuẩn</td><td>cm³</td><td id="m4"></td></tr>
+      <tr><td>5</td><td>KL đất hố đào</td><td>g</td><td><input id="m5" type="number"></td></tr>
+      <tr><td>6</td><td>KL vật liệu ẩm</td><td>g</td><td><input id="m6" type="number"></td></tr>
+      <tr><td>7</td><td>KL vật liệu khô</td><td>g</td><td><input id="m7" type="number"></td></tr>
+      <tr><td>8</td><td>Độ ẩm = (6-7)/7*100</td><td>%</td><td id="m8"></td></tr>
+      <tr><td>9</td><td>KL thể tích ướt = 5/4</td><td>g/cm³</td><td id="m9"></td></tr>
+      <tr><td>10</td><td>KL thể tích khô = 9/(1+8/100)</td><td>g/cm³</td><td id="m10"></td></tr>
+      <tr><td>11</td><td>Độ chặt K = 10/γmax*100</td><td>%</td><td id="kq"></td></tr>
+      <tr><td>12</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
+    `;
+    document.getElementById('m3').innerText = document.getElementById('klPheuChuan').value || '';
+  }
+}
+
+function doiPhuongPhap(){
+  phuongPhapHienTai = phuongPhapHienTai==='dao'?'rot':'dao';
+  renderBangTinh();
+}
+
+function set(id,val,fix=3){
+  const el = document.getElementById(id);
+  if(el) el.innerText = Number.isFinite(val) ? val.toFixed(fix) : '';
+}
+
+function tinh(){
+  const gammaMax=+document.getElementById('gammaMax').value;
+  const kYC=+document.getElementById('kYC').value;
+  if(!gammaMax||!kYC){alert('Thiếu γmax hoặc K yêu cầu');return;}
+
+  if(phuongPhapHienTai==='dao'){
+    let m1=+document.getElementById('m1').value;
+    let m2=+document.getElementById('m2').value;
+    let m3=+document.getElementById('m3').value;
+    let m5=+document.getElementById('m5').value;
+    let m6=+document.getElementById('m6').value;
+    if(!m1||!m2||!m3||!m5||!m6){alert('Thiếu dữ liệu Dao vòng');return;}
+    let m4=(m1-m2)/m3;
+    let m7=m5-m6;
+    let m8=m6?(m7/m6)*100:0;
+    let m9=m4/(1+m8/100);
+    let K=m9/gammaMax*100;
+    let dg=K>=kYC?'Đạt':'Không đạt';
+    set('m4',m4); set('m7',m7); set('m8',m8); set('m9',m9); set('kq',K,2);
+    document.getElementById('dg').innerText=dg;
+  }else{
+    let m1=+document.getElementById('m1').value;
+    let m2=+document.getElementById('m2').value;
+    let m3=+document.getElementById('klPheuChuan').value;
+    let gammaCat=+document.getElementById('gammaCatChuan').value;
+    let m5=+document.getElementById('m5').value;
+    let m6=+document.getElementById('m6').value;
+    let m7=+document.getElementById('m7').value;
+    if(!m1||!m2||!m3||!gammaCat||!m5||!m6||!m7){alert('Thiếu dữ liệu Rót cát');return;}
+    let m4=(m1-m2-m3)/gammaCat;
+    let m8=((m6-m7)/m7)*100;
+    let m9=m5/m4;
+    let m10=m9/(1+m8/100);
+    let K=m10/gammaMax*100;
+    let dg=K>=kYC?'Đạt':'Không đạt';
+    set('m3',m3,0); set('m4',m4); set('m8',m8); set('m9',m9); set('m10',m10); set('kq',K,2);
+    document.getElementById('dg').innerText=dg;
+  }
+}
+
+function moImageDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(IMAGE_DB_NAME,1);
+    req.onupgradeneeded=e=>{let db=e.target.result; if(!db.objectStoreNames.contains(IMAGE_STORE)) db.createObjectStore(IMAGE_STORE,{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+  });
+}
+async function luuAnhVaoDB(dataUrl){
+  let db=await moImageDB();
+  let id=`img_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+  return new Promise((resolve,reject)=>{let tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).put({id,dataUrl});tx.oncomplete=()=>resolve(id);tx.onerror=()=>reject(tx.error);});
+}
+async function layAnhTuDB(id){
+  let db=await moImageDB();
+  return new Promise((resolve,reject)=>{let tx=db.transaction(IMAGE_STORE,'readonly');let req=tx.objectStore(IMAGE_STORE).get(id);req.onsuccess=()=>resolve(req.result?req.result.dataUrl:null);req.onerror=()=>reject(req.error);});
+}
+
+async function luuKetQua(){
+  const gammaMax=+document.getElementById('gammaMax').value;
+  const kqText=document.getElementById('kq').innerText;
+  const dgText=document.getElementById('dg').innerText;
+  if(!gammaMax){alert('Thiếu γmax');return;}
+  if(!kqText||!dgText){alert('Vui lòng bấm Tính trước khi lưu');return;}
+
+  let hinhIds=[];
+  for(const img of danhSachAnhTam) hinhIds.push(await luuAnhVaoDB(img));
+
+  const base={
+    pp: phuongPhapHienTai,
+    time:document.getElementById('ngay').value || new Date().toLocaleString(),
+    ten:document.getElementById('ten').value,
+    vitri:document.getElementById('vitri').value,
+    gammaMax,
+    K:kqText,
+    dg:dgText,
+    hinhIds,
+    hinhCount:hinhIds.length
+  };
+
+  if(phuongPhapHienTai==='dao'){
+    base.dao={
+      m1:+document.getElementById('m1').value||'',m2:+document.getElementById('m2').value||'',m3:+document.getElementById('m3').value||'',
+      m4:document.getElementById('m4').innerText||'',m5:+document.getElementById('m5').value||'',m6:+document.getElementById('m6').value||'',
+      m7:document.getElementById('m7').innerText||'',m8:document.getElementById('m8').innerText||'',m9:document.getElementById('m9').innerText||''
+    };
+  }else{
+    base.rot={
+      m1:+document.getElementById('m1').value||'',m2:+document.getElementById('m2').value||'',m3:document.getElementById('m3').innerText||'',
+      m4:document.getElementById('m4').innerText||'',m5:+document.getElementById('m5').value||'',m6:+document.getElementById('m6').value||'',
+      m7:+document.getElementById('m7').value||'',m8:document.getElementById('m8').innerText||'',m9:document.getElementById('m9').innerText||'',
+      m10:document.getElementById('m10').innerText||''
+    };
+  }
+
+  let arr=JSON.parse(localStorage.getItem('k'))||[];
+  arr.unshift(base);
+  if(arr.length>39) arr=arr.slice(0,39);
+  localStorage.setItem('k',JSON.stringify(arr));
+  hienthi();
+  xoaAnhTam();
+}
+
+function xoa(i){let arr=JSON.parse(localStorage.getItem('k'))||[];arr.splice(i,1);localStorage.setItem('k',JSON.stringify(arr));hienthi();}
+
+function renderCotHinh(d,i){const so=d.hinhCount??(Array.isArray(d.hinhIds)?d.hinhIds.length:0);return so?`<button class='btn-gray' onclick='taiHinh(${i})'>${so} hình</button>`:'';}
+async function layDanhSachHinh(d){if(!d) return []; if(Array.isArray(d.hinhIds)&&d.hinhIds.length){let rs=await Promise.all(d.hinhIds.map(id=>layAnhTuDB(id)));return rs.filter(Boolean);} return [];}
+async function taiHinh(i){let arr=JSON.parse(localStorage.getItem('k'))||[];let ds=await layDanhSachHinh(arr[i]);if(!ds.length){alert('Không có hình');return;}ds.forEach((h,idx)=>{let a=document.createElement('a');a.href=h;a.download=`hien_truong_${i+1}_${idx+1}.jpg`;a.click();});}
+
+function hienthi(){
+  let arr=JSON.parse(localStorage.getItem('k'))||[];
+  let html='';
+  arr.forEach((d,i)=>{
+    const dao=d.dao||{}; const rot=d.rot||{};
+    const klVatLieuAm = d.pp==='dao' ? (dao.m5||'') : (rot.m6||'');
+    const klVatLieuKho = d.pp==='dao' ? (dao.m6||'') : (rot.m7||'');
+    const doAm = d.pp==='dao' ? (dao.m8||'') : (rot.m8||'');
+    let cls=d.dg==='Đạt'?'ok':'fail';
+    html+=`<tr class='${cls}'>
+      <td>${i+1}</td>
+      <td>${d.pp==='rot'?'Rót cát':'Dao vòng'}</td>
+      <td>${d.time||''}</td>
+      <td>${d.ten||''}</td>
+      <td>${d.vitri||''}</td>
+      <td>${d.gammaMax||''}</td>
+      <td>${rot.m1||''}</td>
+      <td>${rot.m2||''}</td>
+      <td>${rot.m3||''}</td>
+      <td>${rot.m4||''}</td>
+      <td>${rot.m5||''}</td>
+      <td>${dao.m1||''}</td>
+      <td>${klVatLieuAm}</td>
+      <td>${klVatLieuKho}</td>
+      <td>${doAm}</td>
+      <td>${d.K||''}</td>
+      <td>${d.dg||''}</td>
+      <td>${renderCotHinh(d,i)}</td>
+    </tr>`;
+  });
+  ds.innerHTML=html;
+  ct_kq.innerText=congtrinh.value; dv_kq.innerText=donvi.value; tvgs_kq.innerText=tvgs.value;
+}
+
+function chonAnh(){document.getElementById('anhInput').click();}
+function chonThuVien(){document.getElementById('thuVienInput').click();}
+function xoaAnhTam(){danhSachAnhTam=[];document.getElementById('anhInput').value='';document.getElementById('thuVienInput').value='';renderAnhTam();}
+function renderAnhTam(){let wrap=document.getElementById('anhPreviewWrap');wrap.innerHTML=danhSachAnhTam.map((h,idx)=>`<div class='anh-row'><img src='${h}' alt='Ảnh ${idx+1}'><button class='btn-danger' style='margin-top:0' onclick='xoaAnhTheoIndex(${idx})'>Xóa</button></div>`).join('');}
+function xoaAnhTheoIndex(i){danhSachAnhTam.splice(i,1);renderAnhTam();}
+
+function nenAnh(file,maxW=1280,quality=0.75){return new Promise((resolve,reject)=>{let r=new FileReader();r.onload=e=>{let img=new Image();img.onload=()=>{let sc=Math.min(1,maxW/img.width),w=Math.round(img.width*sc),h=Math.round(img.height*sc);let c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);resolve(c.toDataURL('image/jpeg',quality));};img.onerror=reject;img.src=e.target.result;};r.onerror=reject;r.readAsDataURL(file);});}
+async function taiAnhLen(event,nguon){let files=Array.from(event.target.files||[]);for(const f of files){if(!f.type.startsWith('image/'))continue;let img=await nenAnh(f);danhSachAnhTam.push(img);if(nguon==='camera')tuLuuAnhVaoMay(img,`hinh_chup_${Date.now()}.jpg`);}event.target.value='';renderAnhTam();}
+function tuLuuAnhVaoMay(dataUrl,fileName){let a=document.createElement('a');a.href=dataUrl;a.download=fileName;a.click();}
+
+function doMoi(){
+  if(confirm('Tạo phép đo mới?')){
+    renderBangTinh();
+    xoaAnhTam();
+  }
+}
+
+function layThongTinCongTrinh(){
+  let raw=localStorage.getItem('thong_tin_cong_trinh'); if(!raw){alert('Chưa có thông tin công trình đã lưu');return;}
+  let d=JSON.parse(raw);
+  ['congtrinh','donvi','tvgs','ten','vitri','gammaMax','kYC','gammaCatChuan','klPheuChuan'].forEach(k=>{if(document.getElementById(k))document.getElementById(k).value=d[k]||'';});
+  if(phuongPhapHienTai==='rot'){document.getElementById('m3').innerText=d.klPheuChuan||'';}
+  hienthi();
+}
+
+function xuatThongTinCongTrinhTxt(){
+  let d={};['congtrinh','donvi','tvgs','ten','vitri','gammaMax','kYC','gammaCatChuan','klPheuChuan'].forEach(k=>d[k]=document.getElementById(k).value);
+  localStorage.setItem('thong_tin_cong_trinh',JSON.stringify(d));
+  let txt=`THONG TIN CONG TRINH
+Ten cong trinh: ${d.congtrinh}
+Don vi thi cong: ${d.donvi}
+TVGS: ${d.tvgs}
+Ten duong: ${d.ten}
+Vi tri: ${d.vitri}
+Gamma max: ${d.gammaMax}
+K yeu cau: ${d.kYC}
+Gamma cat chuan: ${d.gammaCatChuan}
+KL pheu chuan: ${d.klPheuChuan}
+`;
+  let blob=new Blob([txt],{type:'text/plain;charset=utf-8'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${taoTenCongTrinhFile(d.congtrinh)||'ThongTinCongTrinh'}.txt`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function taoNgayFile(dateObj){let y=dateObj.getFullYear(),m=String(dateObj.getMonth()+1).padStart(2,'0'),d=String(dateObj.getDate()).padStart(2,'0');return `${y}.${m}.${d}`;}
+function taoNgayGioFile(dateObj){let ymd=taoNgayFile(dateObj),hh=String(dateObj.getHours()).padStart(2,'0'),mm=String(dateObj.getMinutes()).padStart(2,'0'),ss=String(dateObj.getSeconds()).padStart(2,'0');return `${ymd}.${hh}${mm}${ss}`;}
+function boDauTiengViet(str){return (str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D');}
+function taoTenCongTrinhFile(name){let clean=boDauTiengViet(name).replace(/[^A-Za-z0-9 ]+/g,' ').trim();if(!clean)return '';return clean.split(/\s+/).map(w=>w===w.toUpperCase()?w:w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join('');}
+
+function layExtAnh(src){let m=(src||'').match(/^data:image\/(png|jpeg|jpg|gif|bmp|webp);base64,/i);if(!m)return 'jpeg';return m[1].toLowerCase()==='jpg'?'jpeg':m[1].toLowerCase();}
+function layKichThuocAnh(src){return new Promise(r=>{let i=new Image();i.onload=()=>r({width:i.naturalWidth||120,height:i.naturalHeight||90});i.onerror=()=>r({width:120,height:90});i.src=src;});}
+
+async function xuatExcelKemHinh(){
+  let data=JSON.parse(localStorage.getItem('k'))||[];
+  if(typeof ExcelJS==='undefined'){alert('Không tải được thư viện ExcelJS để xuất hình.');return;}
+  let wb=new ExcelJS.Workbook(); let ws=wb.addWorksheet('KQ');
+  ws.addRow(['Tên công trình:',congtrinh.value]); ws.addRow(['Đơn vị thi công:',donvi.value]); ws.addRow(['TVGS:',tvgs.value]); ws.addRow([]);
+  let header=['STT','Phương pháp','Thời gian','Tên đường','Vị trí','γmax','KL trước rót','KL sau rót','KL cát phễu chuẩn','Thể tích hố đào','KL đất hố đào','KL ẩm + dao','KL vật liệu ẩm','KL vật liệu khô','Độ ẩm','Độ chặt K','Đánh giá'];
+  let dsHinhTatCa=await Promise.all(data.map(d=>layDanhSachHinh(d))); let maxSoAnh=Math.max(0,...dsHinhTatCa.map(a=>a.length));
+  for(let i=1;i<=maxSoAnh;i++) header.push(`Hình ${i}`);
+  ws.addRow(header); ws.getRow(5).font={bold:true};
+  for(let i=0;i<data.length;i++){
+    let d=data[i],dao=d.dao||{},rot=d.rot||{};
+    let row=[i+1,d.pp==='rot'?'Rót cát':'Dao vòng',d.time||'',d.ten||'',d.vitri||'',d.gammaMax||'',rot.m1||'',rot.m2||'',rot.m3||'',rot.m4||'',rot.m5||'',dao.m1||'',(d.pp==='dao'?(dao.m5||''):(rot.m6||'')),(d.pp==='dao'?(dao.m6||''):(rot.m7||'')),(d.pp==='dao'?(dao.m8||''):(rot.m8||'')),d.K||'',d.dg||''];
+    for(let j=0;j<maxSoAnh;j++) row.push(''); ws.addRow(row);
+    let rowIndex=6+i,imgs=dsHinhTatCa[i]||[],maxRowPx=0;
+    for(let j=0;j<imgs.length;j++){
+      let src=imgs[j],imageId=wb.addImage({base64:src,extension:layExtAnh(src)}),size=await layKichThuocAnh(src);
+      let scale=Math.min(1,220/size.width,180/size.height),w=Math.max(60,Math.round(size.width*scale)),h=Math.max(45,Math.round(size.height*scale));
+      ws.addImage(imageId,{tl:{col:17+j+0.1,row:rowIndex-0.95},ext:{width:w,height:h}}); if(h>maxRowPx) maxRowPx=h;
+    }
+    if(maxRowPx) ws.getRow(rowIndex).height=Math.max(60,Math.round(maxRowPx*0.78));
+  }
+  ws.columns = Array.from({length:17},(_,idx)=>({width:idx<6?14:12})).concat(Array.from({length:maxSoAnh},()=>({width:30})));
+  let buf=await wb.xlsx.writeBuffer(),blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`${taoNgayGioFile(new Date())}_${taoTenCongTrinhFile(congtrinh.value)||'KetQuaK'}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function xuatAnh(){
+  let thongtin=document.getElementById('thongtin'),bangtinh=document.getElementById('bangtinh');
+  let div=document.createElement('div');div.style.background='#fff';div.style.padding='20px';div.style.position='fixed';div.style.top='-9999px';
+  div.appendChild(thongtin.cloneNode(true));div.appendChild(bangtinh.cloneNode(true));document.body.appendChild(div);
+  html2canvas(div,{scale:2}).then(canvas=>{let a=document.createElement('a');a.download='bang_tinh_K.png';a.href=canvas.toDataURL();a.click();document.body.removeChild(div);});
+}
+
+renderBangTinh();
+hienthi();
+</script>
+
+</body>
+</html>
