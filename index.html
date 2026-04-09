@@ -133,13 +133,16 @@ button{padding:10px;font-size:14px;border:none;border-radius:8px;color:#fff;marg
 <th>Độ chặt K</th>
 <th>Đánh giá</th>
 <th>Hình ảnh kèm theo</th>
+<th>Thao tác</th>
 </tr>
 </thead>
 <tbody id="ds"></tbody>
 </table>
 </div>
-
-<button class="btn-main" onclick="xuatExcelKemHinh()">Export Excel</button>
+<div class="flex">
+  <button class="btn-main" onclick="xuatExcelKemHinh()">Export Excel</button>
+  <button class="btn-danger" onclick="taoBangLuuMoi()">Tạo bảng lưu mới</button>
+</div>
 
 </div>
 
@@ -303,6 +306,22 @@ async function luuKetQua(){
 }
 
 function xoa(i){let arr=JSON.parse(localStorage.getItem('k'))||[];arr.splice(i,1);localStorage.setItem('k',JSON.stringify(arr));hienthi();}
+function xoaDong(i){
+  if(!confirm(`Xóa dòng ${i+1}?`)) return;
+  xoa(i);
+}
+
+function xoaTatCaAnhDB(){
+  return new Promise(async (resolve,reject)=>{
+    try{
+      const db=await moImageDB();
+      const tx=db.transaction(IMAGE_STORE,'readwrite');
+      tx.objectStore(IMAGE_STORE).clear();
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error);
+    }catch(err){reject(err);}
+  });
+}
 
 function renderCotHinh(d,i){const so=d.hinhCount??(Array.isArray(d.hinhIds)?d.hinhIds.length:0);return so?`<button class='btn-gray' onclick='taiHinh(${i})'>${so} hình</button>`:'';}
 async function layDanhSachHinh(d){if(!d) return []; if(Array.isArray(d.hinhIds)&&d.hinhIds.length){let rs=await Promise.all(d.hinhIds.map(id=>layAnhTuDB(id)));return rs.filter(Boolean);} return [];}
@@ -336,6 +355,7 @@ function hienthi(){
       <td>${d.K||''}</td>
       <td>${d.dg||''}</td>
       <td>${renderCotHinh(d,i)}</td>
+      <td><button class='btn-danger' style='margin-top:0' onclick='xoaDong(${i})'>Xóa</button></td>
     </tr>`;
   });
   ds.innerHTML=html;
@@ -394,7 +414,8 @@ function layKichThuocAnh(src){return new Promise(r=>{let i=new Image();i.onload=
 
 async function xuatExcelKemHinh(){
   let data=JSON.parse(localStorage.getItem('k'))||[];
-  if(typeof ExcelJS==='undefined'){alert('Không tải được thư viện ExcelJS để xuất hình.');return;}
+  if(!data.length){alert('Chưa có dữ liệu để xuất Excel.');return false;}
+  if(typeof ExcelJS==='undefined'){alert('Không tải được thư viện ExcelJS để xuất hình.');return false;}
   let wb=new ExcelJS.Workbook(); let ws=wb.addWorksheet('KQ');
   ws.addRow(['Tên công trình:',congtrinh.value]); ws.addRow(['Đơn vị thi công:',donvi.value]); ws.addRow(['TVGS:',tvgs.value]); ws.addRow([]);
   let header=['STT','Phương pháp','Thời gian','Tên đường','Vị trí','γmax','KL trước rót','KL sau rót','KL cát phễu chuẩn','Thể tích hố đào','KL đất hố đào','KL ẩm + dao','KL vật liệu ẩm','KL vật liệu khô','Độ ẩm','Độ chặt K','Đánh giá'];
@@ -416,6 +437,22 @@ async function xuatExcelKemHinh(){
   ws.columns = Array.from({length:17},(_,idx)=>({width:idx<6?14:12})).concat(Array.from({length:maxSoAnh},()=>({width:30})));
   let buf=await wb.xlsx.writeBuffer(),blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`${taoNgayGioFile(new Date())}_${taoTenCongTrinhFile(congtrinh.value)||'KetQuaK'}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  return true;
+}
+
+async function taoBangLuuMoi(){
+  const data=JSON.parse(localStorage.getItem('k'))||[];
+  if(!data.length){
+    alert('Bảng lưu hiện đang trống.');
+    return;
+  }
+  if(!confirm('Tạo bảng lưu mới sẽ tự động xuất Excel và xóa toàn bộ dữ liệu bảng hiện tại. Tiếp tục?')) return;
+  const daXuat=await xuatExcelKemHinh();
+  if(!daXuat) return;
+  localStorage.removeItem('k');
+  try{ await xoaTatCaAnhDB(); }catch(e){ console.error(e); }
+  hienthi();
+  alert('Đã tạo bảng lưu mới. Dữ liệu cũ đã được xuất Excel và xóa khỏi bảng.');
 }
 
 function xuatAnh(){
