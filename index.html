@@ -165,13 +165,14 @@ function renderBangTinh(){
       <tr><td>2</td><td>KL dao</td><td>g</td><td><input id="m2" type="number"></td></tr>
       <tr><td>3</td><td>Thể tích dao</td><td>cm³</td><td><input id="m3" type="number"></td></tr>
       <tr><td>4</td><td>Khối lượng thể tích ướt</td><td>g/cm³</td><td id="m4"></td></tr>
-      <tr><td>5</td><td>KL vật liệu ẩm</td><td>g</td><td><input id="m5" type="number"></td></tr>
-      <tr><td>6</td><td>KL vật liệu khô</td><td>g</td><td><input id="m6" type="number"></td></tr>
-      <tr><td>7</td><td>Khối lượng nước</td><td>g</td><td id="m7"></td></tr>
-      <tr><td>8</td><td>Độ ẩm</td><td>%</td><td id="m8"></td></tr>
-      <tr><td>9</td><td>Khối lượng thể tích khô</td><td>g/cm³</td><td id="m9"></td></tr>
-      <tr><td>10</td><td>Độ chặt K</td><td>%</td><td id="kq"></td></tr>
-      <tr><td>11</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
+      <tr><td>5</td><td>KL vật liệu ẩm + dĩa</td><td>g</td><td><input id="m5" type="number"></td></tr>
+      <tr><td>6</td><td>KL vật liệu khô + dĩa</td><td>g</td><td><input id="m6" type="number"></td></tr>
+      <tr><td>7</td><td>KL dĩa</td><td>g</td><td><input id="mDish" type="number"></td></tr>
+      <tr><td>8</td><td>Khối lượng nước</td><td>g</td><td id="m7"></td></tr>
+      <tr><td>9</td><td>Độ ẩm</td><td>%</td><td id="m8"></td></tr>
+      <tr><td>10</td><td>Khối lượng thể tích khô</td><td>g/cm³</td><td id="m9"></td></tr>
+      <tr><td>11</td><td>Độ chặt K</td><td>%</td><td id="kq"></td></tr>
+      <tr><td>12</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
     `;
   }else{
     bangTinhEl().innerHTML = `
@@ -181,13 +182,14 @@ function renderBangTinh(){
       <tr><td>3</td><td>KL phễu chuẩn</td><td>g</td><td id="m3"></td></tr>
       <tr><td>4</td><td>Thể tích hố đào = (1-2-3)/γ cát chuẩn</td><td>cm³</td><td id="m4"></td></tr>
       <tr><td>5</td><td>KL đất hố đào</td><td>g</td><td><input id="m5" type="number"></td></tr>
-      <tr><td>6</td><td>KL vật liệu ẩm</td><td>g</td><td><input id="m6" type="number"></td></tr>
-      <tr><td>7</td><td>KL vật liệu khô</td><td>g</td><td><input id="m7" type="number"></td></tr>
-      <tr><td>8</td><td>Độ ẩm = (6-7)/7*100</td><td>%</td><td id="m8"></td></tr>
-      <tr><td>9</td><td>KL thể tích ướt = 5/4</td><td>g/cm³</td><td id="m9"></td></tr>
-      <tr><td>10</td><td>KL thể tích khô = 9/(1+8/100)</td><td>g/cm³</td><td id="m10"></td></tr>
-      <tr><td>11</td><td>Độ chặt K = 10/γmax*100</td><td>%</td><td id="kq"></td></tr>
-      <tr><td>12</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
+      <tr><td>6</td><td>KL vật liệu ẩm + dĩa</td><td>g</td><td><input id="m6" type="number"></td></tr>
+      <tr><td>7</td><td>KL vật liệu khô + dĩa</td><td>g</td><td><input id="m7" type="number"></td></tr>
+      <tr><td>8</td><td>KL dĩa</td><td>g</td><td><input id="mDish" type="number"></td></tr>
+      <tr><td>9</td><td>Độ ẩm = (6-7)/(7-8)*100</td><td>%</td><td id="m8"></td></tr>
+      <tr><td>10</td><td>KL thể tích ướt = 5/4</td><td>g/cm³</td><td id="m9"></td></tr>
+      <tr><td>11</td><td>KL thể tích khô = 10/(1+9/100)</td><td>g/cm³</td><td id="m10"></td></tr>
+      <tr><td>12</td><td>Độ chặt K = 11/γmax*100</td><td>%</td><td id="kq"></td></tr>
+      <tr><td>13</td><td>Đánh giá</td><td></td><td id="dg"></td></tr>
     `;
     document.getElementById('m3').innerText = document.getElementById('klPheuChuan').value || '';
   }
@@ -214,10 +216,13 @@ function tinh(){
     let m3=+document.getElementById('m3').value;
     let m5=+document.getElementById('m5').value;
     let m6=+document.getElementById('m6').value;
-    if(!m1||!m2||!m3||!m5||!m6){alert('Thiếu dữ liệu Dao vòng');return;}
+    let mDish=+document.getElementById('mDish').value;
+    if(!m1||!m2||!m3||!m5||!m6||!document.getElementById('mDish').value || m5<=mDish || m6<=mDish){alert('Thiếu dữ liệu Dao vòng hoặc khối lượng dĩa không hợp lệ');return;}
     let m4=(m1-m2)/m3;
-    let m7=m5-m6;
-    let m8=m6?(m7/m6)*100:0;
+    let mAm=m5-mDish;
+    let mKho=m6-mDish;
+    let m7=mAm-mKho;
+    let m8=mKho?(m7/mKho)*100:0;
     let m9=m4/(1+m8/100);
     let K=m9/gammaMax*100;
     let dg=K>=kYC?'Đạt':'Không đạt';
@@ -231,9 +236,10 @@ function tinh(){
     let m5=+document.getElementById('m5').value;
     let m6=+document.getElementById('m6').value;
     let m7=+document.getElementById('m7').value;
-    if(!m1||!m2||!m3||!gammaCat||!m5||!m6||!m7){alert('Thiếu dữ liệu Rót cát');return;}
+    let mDish=+document.getElementById('mDish').value;
+    if(!m1||!m2||!m3||!gammaCat||!m5||!m6||!m7||!document.getElementById('mDish').value || m6<=mDish || m7<=mDish){alert('Thiếu dữ liệu Rót cát hoặc khối lượng dĩa không hợp lệ');return;}
     let m4=(m1-m2-m3)/gammaCat;
-    let m8=((m6-m7)/m7)*100;
+    let m8=((m6-m7)/(m7-mDish))*100;
     let m9=m5/m4;
     let m10=m9/(1+m8/100);
     let K=m10/gammaMax*100;
